@@ -10,10 +10,18 @@ class SimpleAssetManager {
 
   get MANIFEST() {
     return [
-      // Add your rat merchant assets here in the images/ and audio/ folders!
-      // { key: 'bg-hub', src: 'images/bg-hub.jpg' },
-      // { key: 'rat-idle', src: 'images/rat-idle.png' },
-      // { key: 'coin-drop', src: 'audio/coin-drop.mp3' }
+      // Images
+      { key: 'bg-loading',        src: 'images/bg-loading.jpg' },
+      { key: 'bg-main',           src: 'images/bg-main.jpg' },
+      { key: 'bg-start',          src: 'images/bg-start.jpg' },
+      { key: 'item-button',       src: 'images/item-button.webp' },
+      { key: 'item-fakecheese',   src: 'images/item-fakecheese.webp' },
+      { key: 'jessyjeankafka',    src: 'images/jessyjeankafka.jpg' },
+      { key: 'kenwheadon',        src: 'images/kenwheadon.png' },
+      { key: 'location-1',        src: 'images/location-1.webp' },
+      { key: 'logo',              src: 'images/logo.webp' },
+      { key: 'rat-idle',          src: 'images/rat-idle.webp' },
+      { key: 'rat-sit',           src: 'images/rat-sit.webp' },
     ];
   }
 
