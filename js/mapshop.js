@@ -18,6 +18,9 @@ class MapShopPopup extends BasePopup {
         let startY = -this.height / 2 + 80;
 
         for (const [key, loc] of Object.entries(GameData.locations)) {
+            // Fix #4: Only show Sewer Market once the tutorial is fully completed (Phase 7)
+            if (key === 'sewer_market' && this.player.data.tutorialPhase < 7) continue;
+
             // Only show maps the player hasn't unlocked yet
             if (!this.player.data.unlockedMaps.includes(key)) {
                 this.shopItems.push({ key, ...loc });
@@ -37,7 +40,7 @@ class MapShopPopup extends BasePopup {
     }
 
     show() {
-        this.refreshShop(); // Refresh inventory every time it opens
+        this.refreshShop();
         super.show();
     }
 
@@ -59,20 +62,17 @@ class MapShopPopup extends BasePopup {
         this.buttons.forEach((b, index) => {
             const item = this.shopItems[index];
 
-            // Draw Item Background
             ctx.fillStyle = '#1e1a17';
             ctx.fillRect(-this.width / 2 + 20, b.yOffset - 30, this.width - 40, 60);
 
-            // Draw Map Name
             ctx.fillStyle = '#ffffff';
             ctx.font = 'bold 16px "Courier New", monospace';
             ctx.textAlign = 'left';
             ctx.fillText(item.name, -this.width / 2 + 30, b.yOffset - 5);
 
-            // Render Button
             ctx.save();
             ctx.translate(this.width / 2 - 90, b.yOffset);
-            b.btn.x = 0; // Temporarily reset X for local popup coordinate space
+            b.btn.x = 0;
             b.btn.y = 0;
             b.btn.draw(ctx);
             ctx.restore();
@@ -90,19 +90,14 @@ class MapShopPopup extends BasePopup {
         super.handleMouseMove(mx, my);
         if (!this.isVisible || this.scale < 0.9) return;
         const local = this.getLocalMouse(mx, my);
-        this.buttons.forEach(b => {
-            // Adjust hit detection for popup layout
-            b.btn.handleMouseMove(local.x - (this.width / 2 - 90), local.y - b.yOffset);
-        });
+        this.buttons.forEach(b => b.btn.handleMouseMove(local.x - (this.width / 2 - 90), local.y - b.yOffset));
     }
 
     handleMouseDown(mx, my) {
         super.handleMouseDown(mx, my);
         if (!this.isVisible || this.scale < 0.9) return;
         const local = this.getLocalMouse(mx, my);
-        this.buttons.forEach(b => {
-            b.btn.handleMouseDown(local.x - (this.width / 2 - 90), local.y - b.yOffset);
-        });
+        this.buttons.forEach(b => b.btn.handleMouseDown(local.x - (this.width / 2 - 90), local.y - b.yOffset));
     }
 
     handleMouseUp(mx, my) {
@@ -116,15 +111,12 @@ class MapShopPopup extends BasePopup {
                     this.player.updateMoney(-b.cost);
                     this.player.unlockMap(b.key);
 
-                    // Tutorial Phase 2 Progression
                     if (this.player.data.tutorialPhase === 1 && b.key === 'garbage_dump') {
                         this.player.setTutorialPhase(2);
                     }
 
                     this.refreshShop();
-                } else {
-                    console.log("Not enough money!");
-                    // Here you could trigger a floating text "Not Enough Funds"
+                    this.hide(); // Fix #4: Close automatically on purchase
                 }
             });
         });
