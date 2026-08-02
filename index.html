@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rat Merchant</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0e0e12;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+      top: 0;
+      left: 0;
+      image-rendering: pixelated;
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 1. Asset pipeline -->
+  <script src="js/assetmanager.js"></script>
+
+  <!-- 2. Utils -->
+  <script src="js/utils/neontextcomponent.js"></script>
+  <script src="js/utils/arcadebutton.js"></script>
+  <script src="js/utils/closebutton.js"></script>
+  <script src="js/utils/floatingtext.js"></script>
+
+  <!-- 3. Global State & Screens -->
+  <script src="js/data.js"></script>
+  <script src="js/playerstate.js"></script>
+  <script src="js/loading.js"></script> <!-- Optional if you kept the GameLoader -->
+  <script src="js/hubscreen.js"></script>
+  <script src="js/prepscreen.js"></script>
+  <script src="js/travelscreen.js"></script>
+  <script src="js/marketscreen.js"></script>
+  <script src="js/mainscreen.js"></script> <!-- Generic container if needed -->
+
+  <!-- 4. Orchestrator -->
+  <script src="js/gamemanager.js"></script>
+
+  <!-- 5. Bootstrap -->
+  <script>
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+
+    const LAYOUT = {
+      hub: { x: 0, y: 0, w: W, h: H },
+      prep: { x: 0, y: 0, w: W, h: H },
+      travel: { x: 0, y: 0, w: W, h: H },
+      market: { x: 0, y: 0, w: W, h: H }
+    };
+
+    // Instantiate Screens
+    const hubScreen = new HubScreen({
+      width: LAYOUT.hub.w,
+      height: LAYOUT.hub.h,
+      onPrep: () => gm._transitionTo('PREP'),
+      onMarket: () => gm._transitionTo('MARKET')
+    });
+
+    const prepScreen = new PrepScreen({
+      width: LAYOUT.prep.w,
+      height: LAYOUT.prep.h,
+      onSendRat: () => gm._transitionTo('TRAVEL'),
+      onCancel: () => gm._transitionTo('HUB')
+    });
+
+    const travelScreen = new TravelScreen({
+      width: LAYOUT.travel.w,
+      height: LAYOUT.travel.h,
+      onArrive: () => gm._transitionTo('HUB') // Returns home when time is up
+    });
+
+    const marketScreen = new MarketScreen({
+      width: LAYOUT.market.w,
+      height: LAYOUT.market.h,
+      onClose: () => gm._transitionTo('HUB')
+    });
+
+    // Wire up GameManager
+    const gm = new GameManager({
+      canvasId: 'gameCanvas',
+      width: W,
+      height: H,
+      assets: AssetManager.MANIFEST,
+      components: {
+        hub: hubScreen,
+        prep: prepScreen,
+        travel: travelScreen,
+        market: marketScreen
+      },
+      layout: LAYOUT,
+      onResize: (w, h) => {
+        LAYOUT.hub.w = w; LAYOUT.hub.h = h;
+        LAYOUT.prep.w = w; LAYOUT.prep.h = h;
+        LAYOUT.travel.w = w; LAYOUT.travel.h = h;
+        LAYOUT.market.w = w; LAYOUT.market.h = h;
+      },
+      onAssetsLoaded: () => {
+        gm._transitionTo('HUB');
+      }
+    });
+
+    gm.init();
+  </script>
+</body>
+
+</html>
