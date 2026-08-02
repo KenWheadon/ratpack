@@ -1,44 +1,82 @@
-const PlayerState = {
-    gold: 2,
-    backpack: {
-        width: 2,
-        height: 2,
-        items: [] // Items currently packed in the grid
-    },
-    inventory: [], // Max capacity 10
-    unlockedCities: [],
-    currentCityPrices: {}, // E.g., { 'garbage_dump': { 'fake_cheese': 1 } }
-    isFirstTrip: true,
+/**
+ * PlayerState
+ * Manages currency, inventory, and unlocked locations/upgrades.
+ * Automatically syncs with HTML5 localStorage.
+ */
+class PlayerState {
+    constructor() {
+        this.saveKey = 'ratPackSaveData';
 
-    // Dynamic stats modified by upgrades
-    speedMultiplier: 1.0,
-    dicePayout: 2,
-    purchasedUpgrades: [],
+        // Default Starting State
+        this.data = {
+            money: 2, // Starts with $2 per your tutorial design
+            inventory: [], // Items in the player's bottom drawer
+            ratBackpack: [], // Items currently on the rat
+            unlockedMaps: [],
+            unlockedUpgrades: [],
+            tutorialPhase: 0 // Track onboarding progress
+        };
 
-    // Temporary data for the current trip
-    currentTrip: {
-        destinationId: null,
-        timeLeft: 0,
-        totalTime: 0
+        this.isFirstTime = true;
+        this.load();
     }
-};
 
-// Global helper to refresh city prices
-function refreshCityPrices() {
-    Object.keys(GameData.locations).forEach(locKey => {
-        const loc = GameData.locations[locKey];
-        PlayerState.currentCityPrices[locKey] = {};
-
-        loc.possibleItems.forEach(itemKey => {
-            const itemDef = GameData.items[itemKey];
-            let price = Math.floor(itemDef.basePrice * (itemDef.priceModifier.min + Math.random() * (itemDef.priceModifier.max - itemDef.priceModifier.min)));
-
-            // First trip Fake Cheese failsafe
-            if (PlayerState.isFirstTrip && itemKey === 'fake_cheese') {
-                price = 1;
+    /**
+     * Loads data from local storage if it exists.
+     */
+    load() {
+        const saved = localStorage.getItem(this.saveKey);
+        if (saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                this.data = { ...this.data, ...parsed };
+                this.isFirstTime = false;
+            } catch (e) {
+                console.error("Save file corrupted, starting fresh.");
             }
+        }
+    }
 
-            PlayerState.currentCityPrices[locKey][itemKey] = price;
-        });
-    });
+    /**
+     * Commits current state to local storage.
+     */
+    save() {
+        localStorage.setItem(this.saveKey, JSON.stringify(this.data));
+    }
+
+    // --- Mutators (Always call save) ---
+
+    updateMoney(amount) {
+        this.data.money += amount;
+        this.save();
+    }
+
+    addItemToInventory(itemKey) {
+        this.data.inventory.push(itemKey);
+        this.save();
+    }
+
+    removeItemFromInventory(index) {
+        this.data.inventory.splice(index, 1);
+        this.save();
+    }
+
+    unlockMap(mapKey) {
+        if (!this.data.unlockedMaps.includes(mapKey)) {
+            this.data.unlockedMaps.push(mapKey);
+            this.save();
+        }
+    }
+
+    unlockUpgrade(upgradeKey) {
+        if (!this.data.unlockedUpgrades.includes(upgradeKey)) {
+            this.data.unlockedUpgrades.push(upgradeKey);
+            this.save();
+        }
+    }
+
+    setTutorialPhase(phase) {
+        this.data.tutorialPhase = phase;
+        this.save();
+    }
 }

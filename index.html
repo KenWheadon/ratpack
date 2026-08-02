@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rat Merchant</title>
+  <title>Rat Pack</title>
   <style>
     *,
     *::before,
@@ -38,104 +38,59 @@
 <body>
   <canvas id="gameCanvas"></canvas>
 
-  <!-- 1. Asset pipeline -->
+  <!-- 1. Asset Pipeline -->
   <script src="js/assetmanager.js"></script>
 
-  <!-- 2. Utils -->
-  <script src="js/utils/NeonTextComponent.js"></script>
+  <!-- 2. UI & Utils -->
   <script src="js/utils/ArcadeButton.js"></script>
   <script src="js/utils/CloseButton.js"></script>
   <script src="js/utils/FloatingText.js"></script>
 
-  <!-- 3. Global State & Popups/Screens -->
+  <!-- 3. Core Logic & Data -->
   <script src="js/data.js"></script>
   <script src="js/playerstate.js"></script>
-  <script src="js/loading.js"></script>
-  <script src="js/basepopup.js"></script>
-  <script src="js/startscreen.js"></script>
-  <script src="js/creditspopup.js"></script>
-  <script src="js/helpcarousel.js"></script>
-  <script src="js/settingspopup.js"></script>
-  <script src="js/gamepopup.js"></script>
-  <script src="js/hubscreen.js"></script>
-  <script src="js/prepscreen.js"></script>
-  <script src="js/travelscreen.js"></script>
-  <script src="js/marketscreen.js"></script>
-  <script src="js/mainscreen.js"></script>
 
-  <!-- 4. Orchestrator -->
+  <!-- 4. Overlays & Managers -->
+  <script src="js/basepopup.js"></script>
+  <script src="js/mapshop.js"></script>
+  <script src="js/upgradeshop.js"></script>
+  <script src="js/cheeseminigame.js"></script>
+  <script src="js/ratpopup.js"></script>
+  <script src="js/travelmanager.js"></script>
+
+  <!-- 5. Screens -->
+  <script src="js/loading.js"></script>
+  <script src="js/mainscreen.js"></script>
+  <script src="js/startscreen.js"></script>
+  <script src="js/hubscreen.js"></script>
+
+  <!-- 6. Orchestrator -->
   <script src="js/gamemanager.js"></script>
 
-  <!-- 5. Bootstrap -->
+  <!-- 7. Initialization -->
   <script>
     let W = window.innerWidth;
     let H = window.innerHeight;
 
     const LAYOUT = {
       start: { x: 0, y: 0, w: W, h: H },
-      hub: { x: 0, y: 0, w: W, h: H },
-      prep: { x: 0, y: 0, w: W, h: H },
-      travel: { x: 0, y: 0, w: W, h: H },
-      market: { x: 0, y: 0, w: W, h: H }
+      hub: { x: 0, y: 0, w: W, h: H }
     };
 
-    // Instantiate Popups
-    const gamePopup = new GamePopup({ width: 500, height: 250 });
-
-    const creditsPopup = new CreditsPopup({
-      width: W,
-      height: H
-    });
-
-    const helpCarousel = new HelpCarousel({
-      width: W,
-      height: H
-    });
-
-    const settingsPopup = new SettingsPopup(
-      { width: W, height: H },
-      {
-        onHelp: () => helpCarousel.show(),
-        onCredits: () => creditsPopup.show(),
-        onClose: () => settingsPopup.hide(),
-        onVolumeChange: (type, val) => {
-          console.log(`[VolumeChange] ${type} = ${val}`);
-        }
-      }
-    );
+    // Initialize Player State (Loads from LocalStorage)
+    const player = new PlayerState();
 
     // Instantiate Screens
     const startScreen = new StartScreen({
       width: LAYOUT.start.w,
       height: LAYOUT.start.h,
-      onPlay: () => gm._transitionTo('HUB'),
-      onSettings: () => settingsPopup.show()
+      onPlay: () => gm._transitionTo('HUB')
     });
 
     const hubScreen = new HubScreen({
       width: LAYOUT.hub.w,
       height: LAYOUT.hub.h,
-      onPrep: () => gm._transitionTo('PREP'),
-      onMarket: () => gm._transitionTo('MARKET')
-    });
-
-    const prepScreen = new PrepScreen({
-      width: LAYOUT.prep.w,
-      height: LAYOUT.prep.h,
-      onSendRat: () => gm._transitionTo('TRAVEL'),
-      onCancel: () => gm._transitionTo('HUB')
-    });
-
-    const travelScreen = new TravelScreen({
-      width: LAYOUT.travel.w,
-      height: LAYOUT.travel.h,
-      onArrive: () => gm._transitionTo('HUB')
-    });
-
-    const marketScreen = new MarketScreen({
-      width: LAYOUT.market.w,
-      height: LAYOUT.market.h,
-      onClose: () => gm._transitionTo('HUB')
+      playerData: player
     });
 
     // Wire up GameManager
@@ -146,27 +101,20 @@
       assets: AssetManager.MANIFEST,
       components: {
         start: startScreen,
-        hub: hubScreen,
-        prep: prepScreen,
-        travel: travelScreen,
-        market: marketScreen
-      },
-      popups: {
-        settings: settingsPopup,
-        help: helpCarousel,
-        credits: creditsPopup,
-        gamePopup: gamePopup
+        hub: hubScreen
       },
       layout: LAYOUT,
       onResize: (w, h) => {
         LAYOUT.start.w = w; LAYOUT.start.h = h;
         LAYOUT.hub.w = w; LAYOUT.hub.h = h;
-        LAYOUT.prep.w = w; LAYOUT.prep.h = h;
-        LAYOUT.travel.w = w; LAYOUT.travel.h = h;
-        LAYOUT.market.w = w; LAYOUT.market.h = h;
       },
       onAssetsLoaded: () => {
-        gm._transitionTo('START');
+        // Skips start screen if save data exists
+        if (player.isFirstTime) {
+          gm._transitionTo('START');
+        } else {
+          gm._transitionTo('HUB');
+        }
       }
     });
 

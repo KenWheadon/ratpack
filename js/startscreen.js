@@ -1,308 +1,115 @@
 /**
  * StartScreen
- * 
- * Main start menu for Rat Merchant.
- * Features logo animation, background wallpaper, interactive PLAY & SETTINGS arcade buttons,
- * and ambient floating particle effect.
+ * Entry point of the game. Extends MainScreen[cite: 4].
  */
-class StartScreen {
+class StartScreen extends MainScreen {
     constructor(config = {}) {
-        this.width = config.width || 800;
-        this.height = config.height || 600;
-        this.scale = 1.0;
+        super(config);
+        this.onPlay = config.onPlay;
 
-        // Setup Callbacks
-        this.onSettings = config.onSettings || (() => { });
-        this.onPlay = config.onPlay || (() => { });
+        // Initialize the glowing arcade button[cite: 3]
+        this.playBtn = new ArcadeButton({
+            text: 'NEW RAT',
+            width: 220,
+            height: 60,
+            themeColor: '#00f3ff',
+            glowColor: '#00f3ff'
+        });
 
-        this.state = 'ACTIVE'; // ACTIVE, POPPING_OUT, OFFSCREEN
-        this.time = 0;
+        // Initialize the Lore Popup using the BasePopup class
+        this.introPopup = new BasePopup({
+            title: 'MEET YOUR RAT',
+            content: 'This is your rat. He is your sole way of communicating with the outside world and will be your only way to amass a fortune.',
+            width: 350,
+            height: 250
+        });
 
-        this.logo = {
-            x: 0,
-            y: 0,
-            width: 0,
-            height: 0,
-            scale: 1,
-            targetScale: 1,
-            rotation: 0,
-            twirlVelocity: 0
+        this.introPopup.onClose = () => {
+            if (this.onPlay) this.onPlay();
         };
 
-        // Arcade-styled buttons
-        this.playButton = new ArcadeButton({
-            text: 'PLAY',
-            themeColor: '#39ff14', // Glowing green for play
-            glowColor: '#00ff66'
-        });
-
-        this.settingsButton = new ArcadeButton({
-            text: 'SETTINGS',
-            themeColor: '#ff007f', // Glowing pink/magenta for settings
-            glowColor: '#ff00ff'
-        });
-
-        this.buttons = [this.playButton, this.settingsButton];
-
-        // Ambient particles (floating cheese/gold specks)
-        this.particles = [];
-        for (let i = 0; i < 25; i++) {
-            this.particles.push({
-                x: Math.random() * this.width,
-                y: Math.random() * this.height,
-                radius: Math.random() * 3 + 1,
-                speedY: -15 - Math.random() * 25,
-                speedX: (Math.random() - 0.5) * 10,
-                alpha: Math.random() * 0.6 + 0.2,
-                color: Math.random() > 0.4 ? '#ffd700' : '#39ff14'
-            });
-        }
-
-        this.popOutTimer = 0;
-        this.popOutPhase = 0;
-
-        this.resize(this.width, this.height);
+        this.positionElements();
     }
 
-    resize(width, height) {
-        this.width = width;
-        this.height = height;
-
-        const referenceDimension = Math.min(width, height);
-        this.scale = Math.min(Math.max(referenceDimension / 800, 0.65), 1.35);
-
-        const centerX = this.width / 2;
-        const centerY = this.height / 2;
-
-        // Scale Logo
-        this.logo.x = centerX;
-        this.logo.y = centerY - 90 * this.scale;
-        this.logo.width = 280 * this.scale;
-        this.logo.height = 140 * this.scale;
-
-        // Recalculate positions & sizes for buttons
-        const startY = centerY + 65 * this.scale;
-        const spacing = 75 * this.scale;
-
-        this.playButton.setPosition(centerX, startY, 210 * this.scale, 52 * this.scale, this.scale);
-        this.settingsButton.setPosition(centerX, startY + spacing, 210 * this.scale, 52 * this.scale, this.scale);
-    }
-
-    reset() {
-        this.state = 'ACTIVE';
-        this.time = 0;
-        this.logo.scale = 1;
-        this.logo.targetScale = 1;
-        this.logo.rotation = 0;
-        this.logo.twirlVelocity = 0;
-        this.popOutTimer = 0;
-        this.popOutPhase = 0;
-
-        // Reset buttons
-        this.buttons.forEach(btn => {
-            btn.scale = 1;
-            btn.targetScale = 1;
-            btn.velocity = 0;
-            btn.particles = [];
-            btn.ripples = [];
-        });
-
-        this.resize(this.width, this.height);
-    }
-
-    handleMouseMove(localX, localY) {
-        if (this.state === 'ACTIVE') {
-            this.buttons.forEach(btn => btn.handleMouseMove(localX, localY));
+    resize(w, h) {
+        super.resize(w, h);
+        // Safety check: only position elements if they have been instantiated
+        if (this.playBtn) {
+            this.positionElements();
+            this.introPopup.resize(w, h);
         }
     }
 
-    handleMouseDown(localX, localY) {
-        if (this.state !== 'ACTIVE') return;
-
-        // 1. Logo Click twirl
-        if (this.isPointInRect(localX, localY, this.logo)) {
-            this.logo.twirlVelocity = 12;
-            this.logo.targetScale = 1.2;
-        }
-
-        // 2. Pass MouseDown to buttons
-        this.buttons.forEach(btn => btn.handleMouseDown(localX, localY));
-    }
-
-    handleMouseUp(localX, localY) {
-        this.logo.targetScale = 1;
-        if (this.state !== 'ACTIVE') return;
-
-        // Play Button Callback
-        this.playButton.handleMouseUp(localX, localY, () => {
-            this.triggerPopOut();
-        });
-
-        // Settings Button Callback
-        this.settingsButton.handleMouseUp(localX, localY, () => {
-            this.onSettings();
-        });
-    }
-
-    handleMouseClick(localX, localY) {
-        this.handleMouseDown(localX, localY);
-        this.handleMouseUp(localX, localY);
-    }
-
-    isPointInRect(px, py, rect) {
-        return px > rect.x - rect.width / 2 &&
-            px < rect.x + rect.width / 2 &&
-            py > rect.y - rect.height / 2 &&
-            py < rect.y + rect.height / 2;
-    }
-
-    triggerPopOut() {
-        this.state = 'POPPING_OUT';
-        this.popOutTimer = 0.15;
-        this.popOutPhase = 1;
-
-        this.logo.targetScale = 1.4;
-        this.buttons.forEach(btn => btn.targetScale = 0);
+    positionElements() {
+        const cx = this.bgRect.x + this.bgRect.w / 2;
+        const cy = this.bgRect.y + this.bgRect.h / 2;
+        this.playBtn.setPosition(cx, cy + 100 * this.scaleFactor, 220, 60, this.scaleFactor);
     }
 
     update(dt) {
-        const frameMultiplier = dt * 60;
-        this.time += dt * 3.0;
-
-        if (this.state === 'OFFSCREEN') return;
-
-        // Update ambient particles
-        for (const p of this.particles) {
-            p.y += p.speedY * dt;
-            p.x += p.speedX * dt;
-            if (p.y < -10) {
-                p.y = this.height + 10;
-                p.x = Math.random() * this.width;
-            }
-        }
-
-        // Handle global layout transitions
-        if (this.state === 'POPPING_OUT') {
-            if (this.popOutPhase === 1) {
-                this.popOutTimer -= dt;
-                if (this.popOutTimer <= 0) {
-                    this.popOutPhase = 2;
-                    this.logo.targetScale = 0;
-                }
-            } else if (this.popOutPhase === 2 && this.logo.scale < 0.05) {
-                this.state = 'OFFSCREEN';
-                this.logo.scale = 0;
-                if (this.onPlay) this.onPlay();
-            }
-        }
-
-        // Logo spring physics updates
-        const logoRate = 1 - Math.pow(1 - 0.2, frameMultiplier);
-        this.logo.scale = this.lerp(this.logo.scale, this.logo.targetScale, logoRate);
-        this.logo.rotation += this.logo.twirlVelocity * frameMultiplier;
-
-        const twirlRate = 1 - Math.pow(1 - 0.1, frameMultiplier);
-        this.logo.twirlVelocity = this.lerp(this.logo.twirlVelocity, 0, twirlRate);
-
-        const snapBackRate = 1 - Math.pow(1 - 0.12, frameMultiplier);
-        this.logo.rotation = this.lerp(this.logo.rotation, 0, snapBackRate);
-
-        // Update buttons
-        this.buttons.forEach(btn => btn.update(dt));
-    }
-
-    lerp(start, end, amt) {
-        return (1 - amt) * start + amt * end;
+        super.update(dt);
+        this.playBtn.update(dt);
+        this.introPopup.update(dt);
     }
 
     draw(ctx, x, y) {
-        if (this.state === 'OFFSCREEN') return;
+        super.draw(ctx, x, y); // Draws the 9:16 background frame[cite: 4]
 
         ctx.save();
-        ctx.translate(x, y);
 
-        ctx.beginPath();
-        ctx.rect(0, 0, this.width, this.height);
-        ctx.clip();
+        // Title Text
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${48 * this.scaleFactor}px "Courier New", monospace`;
+        ctx.textAlign = 'center';
 
-        // 1. Render Base Teal Wallpaper Background
-        ctx.fillStyle = '#0f766e';
-        ctx.fillRect(0, 0, this.width, this.height);
+        // Split shadow effect for Title
+        const cx = this.bgRect.x + this.bgRect.w / 2;
+        const cy = this.bgRect.y + this.bgRect.h / 3;
 
-        // 2. Render centered 9:16 'bg-start' wallpaper
-        let bgImg = null;
-        try {
-            bgImg = typeof AssetManager !== 'undefined' ? AssetManager.get('bg-start') : null;
-        } catch (e) { }
+        ctx.fillStyle = '#ff007f';
+        ctx.fillText('RAT PACK', cx + 3, cy + 3);
+        ctx.fillStyle = '#00f3ff';
+        ctx.fillText('RAT PACK', cx - 3, cy - 3);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('RAT PACK', cx, cy);
 
-        const imgHeight = this.height;
-        const imgWidth = imgHeight * (9 / 16);
-        const imgX = (this.width - imgWidth) / 2;
-
-        if (bgImg) {
-            ctx.drawImage(bgImg, imgX, 0, imgWidth, imgHeight);
-        } else {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
-            ctx.fillRect(imgX, 0, imgWidth, imgHeight);
+        // Draw Rat Graphic (Fallback if asset manager missing)
+        const ratImg = typeof AssetManager !== 'undefined' ? AssetManager.get('rat-idle') : null;
+        if (ratImg) {
+            ctx.drawImage(ratImg, cx - 64, cy - 150, 128, 128);
         }
 
-        // 3. Render ambient floating particles
-        for (const p of this.particles) {
-            ctx.save();
-            ctx.globalAlpha = p.alpha;
-            ctx.fillStyle = p.color;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-        }
-
-        // 4. Render Logo
-        ctx.save();
-        const logoIdleY = this.state === 'ACTIVE' ? Math.sin(this.time) * 5 : 0;
-        ctx.translate(this.logo.x, this.logo.y + logoIdleY * this.scale);
-        ctx.rotate(this.logo.rotation);
-        ctx.scale(this.logo.scale, this.logo.scale);
-
-        let logoImg = null;
-        try {
-            logoImg = typeof AssetManager !== 'undefined' ? AssetManager.get('logo') : null;
-        } catch (e) { }
-
-        if (logoImg) {
-            const imgAspect = (logoImg.naturalWidth && logoImg.naturalHeight)
-                ? logoImg.naturalWidth / logoImg.naturalHeight
-                : 2.0;
-
-            let drawWidth = this.logo.width * 2;
-            let drawHeight = this.logo.height * 2;
-            const boxAspect = drawWidth / drawHeight;
-
-            if (imgAspect > boxAspect) {
-                drawHeight = drawWidth / imgAspect;
-            } else {
-                drawWidth = drawHeight * imgAspect;
-            }
-
-            ctx.drawImage(logoImg, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
-        } else {
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(-this.logo.width / 2, -this.logo.height / 2, this.logo.width, this.logo.height);
-            ctx.strokeStyle = '#e0e0e0';
-            ctx.lineWidth = 4 * this.scale;
-            ctx.strokeRect(-this.logo.width / 2, -this.logo.height / 2, this.logo.width, this.logo.height);
-
-            ctx.fillStyle = '#000';
-            ctx.font = `bold ${Math.round(22 * this.scale)}px sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('RAT MERCHANT', 0, 0);
-        }
         ctx.restore();
 
-        // 5. Draw buttons
-        this.buttons.forEach(btn => btn.draw(ctx));
+        // Draw UI Elements
+        this.playBtn.draw(ctx);
+        this.introPopup.draw(ctx, x, y);
+    }
 
-        ctx.restore();
+    handleMouseMove(mx, my) {
+        if (this.introPopup.isVisible) {
+            this.introPopup.handleMouseMove(mx, my);
+            return;
+        }
+        this.playBtn.handleMouseMove(mx, my);
+    }
+
+    handleMouseDown(mx, my) {
+        if (this.introPopup.isVisible) {
+            this.introPopup.handleMouseDown(mx, my);
+            return;
+        }
+        this.playBtn.handleMouseDown(mx, my);
+    }
+
+    handleMouseUp(mx, my) {
+        if (this.introPopup.isVisible) {
+            this.introPopup.handleMouseUp(mx, my);
+            return;
+        }
+        this.playBtn.handleMouseUp(mx, my, () => {
+            // Trigger the intro pop-up instead of going straight to play
+            this.introPopup.show();
+        });
     }
 }
