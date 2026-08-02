@@ -3,10 +3,11 @@
  * 
  * Orchestrator for the Rat Merchant game.
  * ┌──────────────────────── State Machine ─────────────────────────────────┐
- * │  LOADING  →  HUB  ↔  PREP  →  TRAVEL  →  HUB (loop)                    │
- * │               ↕                                                        │
- * │             MARKET                                                     │
+ * │  LOADING → START → HUB ↔ PREP → TRAVEL → HUB (loop)                   │
+ * │                     ↕                                                  │
+ * │                   MARKET                                               │
  * └────────────────────────────────────────────────────────────────────────┘
+ * Supports overlay popups (SettingsPopup, HelpCarousel, CreditsPopup, GamePopup).
  */
 class GameManager {
   constructor(config = {}) {
@@ -17,10 +18,11 @@ class GameManager {
     this._ctx = null;
     this._assets = config.assets || [];
 
-    // Updated states for the merchant loop
+    // State machine
     this._state = 'LOADING';
 
     this._components = config.components || {};
+    this._popups = config.popups || {}; // { settings, help, credits, gamePopup }
     this._layout = config.layout || {};
     this._onResizeCallback = config.onResize || null;
 
@@ -38,6 +40,7 @@ class GameManager {
     this._boundMouseDown = this._onMouseDown.bind(this);
     this._boundMouseUp = this._onMouseUp.bind(this);
     this._boundMouseClick = this._onMouseClick.bind(this);
+    this._boundKeyDown = this._onKeyDown.bind(this);
     this._boundResize = this.resize.bind(this);
   }
 
@@ -94,6 +97,12 @@ class GameManager {
         component.resize(bounds.w || w, bounds.h || h);
       }
     }
+
+    for (const popup of Object.values(this._popups)) {
+      if (popup && typeof popup.resize === 'function') {
+        popup.resize(w, h);
+      }
+    }
   }
 
   destroy() {
@@ -119,12 +128,26 @@ class GameManager {
 
   _getActiveScreenKey() {
     const map = {
+      'START': 'start',
       'HUB': 'hub',
       'PREP': 'prep',
       'TRAVEL': 'travel',
       'MARKET': 'market'
     };
     return map[this._state];
+  }
+
+  _getActivePopups() {
+    const active = [];
+    for (const popup of Object.values(this._popups)) {
+      if (!popup) continue;
+      // Check BasePopup subclasses or GamePopup
+      const isVisible = popup.isVisible || (popup.anim && popup.anim.scale > 0.001) || popup.isOpen || popup.isTransitioning;
+      if (isVisible) {
+        active.push(popup);
+      }
+    }
+    return active;
   }
 
   _update(dt) {
@@ -135,6 +158,13 @@ class GameManager {
       const activeScreen = this._getActiveScreenKey();
       const comp = this._components[activeScreen];
       if (comp && typeof comp.update === 'function') comp.update(dt);
+
+      // Update overlay popups
+      for (const popup of Object.values(this._popups)) {
+        if (popup && typeof popup.update === 'function') {
+          popup.update(dt);
+        }
+      }
     }
   }
 
@@ -152,6 +182,13 @@ class GameManager {
       if (comp && typeof comp.draw === 'function') {
         const bounds = this._layout[activeScreen] ?? { x: 0, y: 0 };
         comp.draw(ctx, bounds.x, bounds.y);
+      }
+
+      // Draw overlay popups on top
+      for (const popup of Object.values(this._popups)) {
+        if (popup && typeof popup.draw === 'function') {
+          popup.draw(ctx, 0, 0);
+        }
       }
     }
   }
@@ -179,6 +216,7 @@ class GameManager {
     c.addEventListener('mousedown', this._boundMouseDown);
     c.addEventListener('mouseup', this._boundMouseUp);
     c.addEventListener('click', this._boundMouseClick);
+    window.addEventListener('keydown', this._boundKeyDown);
   }
 
   _detachInputListeners() {
@@ -188,6 +226,7 @@ class GameManager {
     c.removeEventListener('mousedown', this._boundMouseDown);
     c.removeEventListener('mouseup', this._boundMouseUp);
     c.removeEventListener('click', this._boundMouseClick);
+    window.removeEventListener('keydown', this._boundKeyDown);
   }
 
   _canvasCoords(e) {
@@ -204,6 +243,25 @@ class GameManager {
       }
       return;
     }
+
+    // Check if any popup is active; if so, route input to topmost popup first
+    const activePopups = this._getActivePopups();
+    if (activePopups.length > 0) {
+      // Prioritize top/last popup
+      const topPopup = activePopups[activePopups.length - 1];
+      if (typeof topPopup[handlerName] === 'function') {
+        topPopup[handlerName](cx, cy);
+      }
+
+      // Update cursor style if popup provides it
+      if (topPopup.getCursorStyle) {
+        this._canvas.style.cursor = topPopup.getCursorStyle();
+      }
+      return;
+    } else {
+      this._canvas.style.cursor = 'default';
+    }
+
     const activeScreen = this._getActiveScreenKey();
     const comp = this._components[activeScreen];
     if (comp && typeof comp[handlerName] === 'function') {
@@ -216,4 +274,14 @@ class GameManager {
   _onMouseDown(e) { const { x, y } = this._canvasCoords(e); this._routeInput('handleMouseDown', x, y); }
   _onMouseUp(e) { const { x, y } = this._canvasCoords(e); this._routeInput('handleMouseUp', x, y); }
   _onMouseClick(e) { const { x, y } = this._canvasCoords(e); this._routeInput('handleMouseClick', x, y); }
+
+  _onKeyDown(e) {
+    const activePopups = this._getActivePopups();
+    if (activePopups.length > 0) {
+      const topPopup = activePopups[activePopups.length - 1];
+      if (typeof topPopup.handleKeyDown === 'function') {
+        topPopup.handleKeyDown(e.key);
+      }
+    }
+  }
 }

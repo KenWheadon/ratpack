@@ -1,95 +1,67 @@
 /**
  * GameData
- * 
- * A static database of all items, locations, and upgrades available in the game.
- * Separating this from the game logic makes it much easier to balance the economy,
- * tweak travel times, and design new Tetris-style inventory shapes later.
  */
 const GameData = {
-    // ─────────────────────────────────────────────────────────
-    // ITEMS (The Goods you buy, pack, and sell)
-    // ─────────────────────────────────────────────────────────
     items: {
-        'cheese_wedge': {
-            name: 'Aged Cheddar',
-            basePrice: 5,
-            description: 'A standard wedge of aged cheese. A rat classic.',
-            image: 'item-cheese.png',
+        'fake_cheese': {
+            name: 'Fake Cheese',
+            basePrice: 1,
+            description: 'Looks real enough to a human.',
+            image: 'item-fake-cheese.webp',
             rarity: 'common',
-            // Simple width/height for now. You can expand this to an array of grid 
-            // coordinates (e.g., [[1,1], [1,0]]) if you want L-shapes later!
-            size: { w: 1, h: 1 }
+            size: { w: 1, h: 1 },
+            priceModifier: { min: 1.0, max: 3.0 } // 200% swing
         },
         'shiny_button': {
-            name: 'Shiny Button',
-            basePrice: 15,
+            name: 'Button',
+            basePrice: 5,
             description: 'Fell off a human\'s coat. Highly valued for its gleam.',
-            image: 'item-button.png',
+            image: 'item-button.webp',
             rarity: 'uncommon',
             size: { w: 1, h: 1 }
         },
         'half_apple': {
-            name: 'Discarded Apple Core',
-            basePrice: 8,
+            name: 'Discarded Half Apple',
+            basePrice: 3,
             description: 'Still has a few good bites left.',
-            image: 'item-apple.png',
+            image: 'item-halfapple.webp',
             rarity: 'common',
-            size: { w: 2, h: 1 } // Takes up 2 horizontal slots
+            size: { w: 1, h: 2 }
         },
-        'silver_thimble': {
-            name: 'Silver Thimble',
-            basePrice: 50,
-            description: 'Makes a perfect helmet or a very expensive cup.',
-            image: 'item-thimble.png',
+        'half_chocolate_bar': {
+            name: 'Half Chocolate Bar',
+            basePrice: 5,
+            description: 'Sweet brown gold.',
+            image: 'item-halfchocolatebar.webp',
             rarity: 'rare',
-            size: { w: 1, h: 2 } // Takes up 2 vertical slots
-        },
-        'pocket_watch': {
-            name: 'Broken Pocket Watch',
-            basePrice: 120,
-            description: 'It ticks twice a day. A masterwork of human engineering.',
-            image: 'item-watch.png',
-            rarity: 'epic',
-            size: { w: 2, h: 2 } // A large 2x2 bulky item
+            size: { w: 1, h: 2 }
         }
     },
 
-    // ─────────────────────────────────────────────────────────
-    // LOCATIONS (Destinations for merchant trips)
-    // ─────────────────────────────────────────────────────────
     locations: {
+        'garbage_dump': {
+            name: 'Garbage Dump',
+            travelTime: 15,
+            description: 'Stinks, but the prices are cheap.',
+            possibleItems: ['fake_cheese', 'half_apple'],
+            priceModifier: { min: 0.9, max: 1.2 },
+            unlockCost: 1
+        },
         'sewer_market': {
             name: 'The Dripping Market',
-            travelTime: 30, // 30 seconds base time
+            travelTime: 30,
             description: 'Close, damp, and reliable. A good place for beginners.',
             possibleItems: ['cheese_wedge', 'half_apple'],
-            // Price volatility: Items here will sell for 80% to 110% of their base price
-            priceModifier: { min: 0.8, max: 1.1 }
-        },
-        'alley_bazaar': {
-            name: 'Alleyway Bazaar',
-            travelTime: 120, // 2 minutes base time
-            description: 'Dangerous but lucrative. Watch out for stray cats.',
-            possibleItems: ['cheese_wedge', 'shiny_button', 'silver_thimble'],
-            priceModifier: { min: 1.0, max: 1.5 }
-        },
-        'human_house': {
-            name: 'The Big House',
-            travelTime: 300, // 5 minutes base time
-            description: 'A massive trek into the human dwelling. Huge risks, massive payouts.',
-            possibleItems: ['shiny_button', 'silver_thimble', 'pocket_watch'],
-            priceModifier: { min: 1.2, max: 2.5 }
+            priceModifier: { min: 0.8, max: 1.1 },
+            unlockCost: 15
         }
     },
 
-    // ─────────────────────────────────────────────────────────
-    // UPGRADES (Available in the MarketScreen)
-    // ─────────────────────────────────────────────────────────
     upgrades: {
         'bag_width_1': {
             name: 'Stitched Pouch',
             description: 'Adds 1 column of space to your backpack.',
-            type: 'backpack_width', // Tells the logic what stat to modify
+            type: 'backpack_width',
             statValue: 1,
             baseCost: 50
         },
@@ -111,7 +83,7 @@ const GameData = {
             name: 'Bottlecap Shoes',
             description: 'Reduces all travel times by 10%.',
             type: 'travel_speed',
-            statValue: 0.90, // Multiplier for travel time
+            statValue: 0.90,
             baseCost: 200
         },
         'dice_luck_1': {
